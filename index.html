@@ -1,0 +1,650 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>ระบบยืมคืนอุปกรณ์กีฬา</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont,
+                 "Segoe UI", sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.container {
+    width: 100%;
+    max-width: 1200px;
+    margin: auto;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 22px;
+}
+
+h1 {
+    margin: 0;
+    font-size: 25px;
+}
+
+.subtitle {
+    color: #64748b;
+    margin-top: 7px;
+    font-size: 14px;
+}
+
+button {
+    border: none;
+    background: #2563eb;
+    color: white;
+    padding: 12px 18px;
+    border-radius: 9px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.stat-card {
+    background: white;
+    padding: 18px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px #00000008;
+    min-width: 0;
+}
+
+.stat-card small {
+    color: #64748b;
+}
+
+.stat-card strong {
+    display: block;
+    font-size: 26px;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+}
+
+.panel {
+    background: white;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 2px 8px #00000008;
+    margin-bottom: 18px;
+}
+
+.panel h2 {
+    font-size: 18px;
+    margin: 0 0 16px;
+}
+
+.error {
+    display: none;
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+.error pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    font-family: monospace;
+}
+
+.success {
+    color: #15803d;
+}
+
+.loading {
+    color: #2563eb;
+}
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 65vh;
+    -webkit-overflow-scrolling: touch;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+    text-align: left;
+}
+
+th, td {
+    padding: 13px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+th {
+    background: #f8fafc;
+    color: #475569;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+tbody tr:hover {
+    background: #f8fafc;
+}
+
+.status {
+    display: inline-block;
+    background: #dbeafe;
+    color: #1d4ed8;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+}
+
+.empty {
+    text-align: center;
+    color: #64748b;
+    padding: 30px;
+}
+
+.footer {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 12px;
+    padding: 15px;
+}
+
+@media(max-width: 600px) {
+    body {
+        padding: 12px;
+    }
+
+    h1 {
+        font-size: 20px;
+    }
+
+    .header {
+        align-items: stretch;
+    }
+
+    .header button {
+        width: 100%;
+    }
+
+    .panel {
+        padding: 12px;
+    }
+
+    .stats {
+        gap: 9px;
+    }
+
+    .stat-card {
+        padding: 13px;
+    }
+
+    .stat-card strong {
+        font-size: 21px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header class="header">
+        <div>
+            <h1>🏀 ระบบยืมคืนอุปกรณ์กีฬา</h1>
+            <div class="subtitle">
+                Sports Equipment Borrowing System
+            </div>
+        </div>
+
+        <button id="refreshBtn" onclick="loadData()">
+            ↻ โหลดข้อมูลใหม่
+        </button>
+    </header>
+
+    <section class="stats">
+
+        <div class="stat-card">
+            <small>รายการทั้งหมด</small>
+            <strong id="total">0</strong>
+        </div>
+
+        <div class="stat-card">
+            <small>สถานะการเชื่อมต่อ</small>
+            <strong id="connection" style="font-size:17px">
+                กำลังเชื่อมต่อ...
+            </strong>
+        </div>
+
+    </section>
+
+    <!-- ERROR PANEL -->
+
+    <section class="error" id="errorPanel">
+        <strong>⚠️ เกิดข้อผิดพลาด</strong>
+        <div id="errorMessage"></div>
+        <pre id="errorDetail"></pre>
+    </section>
+
+    <!-- DATA TABLE -->
+
+    <section class="panel">
+
+        <h2>📋 รายการยืมคืนอุปกรณ์</h2>
+
+        <div class="table-wrapper">
+
+            <table id="borrowTable">
+
+                <thead id="tableHead">
+                </thead>
+
+                <tbody id="tableBody">
+                    <tr>
+                        <td class="empty">
+                            กำลังโหลดข้อมูล...
+                        </td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+    <footer class="footer">
+        SUPABASE DATABASE · SPORTS EQUIPMENT
+    </footer>
+
+</div>
+
+<script>
+
+// ==================================
+// SUPABASE CONFIGURATION
+// ==================================
+
+const SUPABASE_URL =
+"https://psomeyqqjojwetqfkpzm.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_o6fLdpRfTrtjH2QS065OXA_rT2Hb_Qe";
+
+const TABLE =
+"sports_equipment_borrow";
+
+const SCHEMA =
+"public";
+
+const PAGE_SIZE = 1000;
+
+
+// ==================================
+// ELEMENTS
+// ==================================
+
+const totalEl = document.getElementById("total");
+const connectionEl = document.getElementById("connection");
+
+const tableHead = document.getElementById("tableHead");
+const tableBody = document.getElementById("tableBody");
+
+const errorPanel = document.getElementById("errorPanel");
+const errorMessage = document.getElementById("errorMessage");
+const errorDetail = document.getElementById("errorDetail");
+
+const refreshBtn = document.getElementById("refreshBtn");
+
+
+// ==================================
+// ERROR HANDLING
+// ==================================
+
+function showError(message, detail = "") {
+
+    errorPanel.style.display = "block";
+
+    errorMessage.textContent = message;
+    errorDetail.textContent = detail;
+
+    connectionEl.textContent = "Error";
+    connectionEl.style.color = "#dc2626";
+
+}
+
+function hideError() {
+
+    errorPanel.style.display = "none";
+
+    errorMessage.textContent = "";
+    errorDetail.textContent = "";
+
+}
+
+
+// ==================================
+// FORMAT DATA
+// ==================================
+
+function formatValue(value, columnName) {
+
+    if (value === null || value === undefined) {
+        return "-";
+    }
+
+    if (typeof value === "object") {
+        return JSON.stringify(value);
+    }
+
+    if (
+        typeof value === "string" &&
+        (columnName.includes("date") ||
+         columnName.includes("_at"))
+    ) {
+
+        const date = new Date(value);
+
+        if (!isNaN(date.getTime())) {
+
+            if (columnName.includes("_at")) {
+                return date.toLocaleString("th-TH");
+            }
+
+            return date.toLocaleDateString("th-TH");
+        }
+    }
+
+    return String(value);
+}
+
+
+// ==================================
+// LOAD ALL DATA
+// ==================================
+
+async function fetchAllData() {
+
+    let allData = [];
+    let offset = 0;
+
+    while (true) {
+
+        const url =
+            `${SUPABASE_URL}/rest/v1/${TABLE}?select=*`;
+
+        const response = await fetch(url, {
+
+            method: "GET",
+
+            headers: {
+
+                "apikey": SUPABASE_KEY,
+
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+
+                "Accept": "application/json",
+
+                "Accept-Profile": SCHEMA,
+
+                "Range-Unit": "items",
+
+                "Range": `${offset}-${offset + PAGE_SIZE - 1}`
+
+            }
+
+        });
+
+        if (!response.ok) {
+
+            const detail = await response.text();
+
+            throw new Error(
+                `HTTP ${response.status} ${response.statusText}\n${detail}`
+            );
+
+        }
+
+        const data = await response.json();
+
+        allData = allData.concat(data);
+
+        if (data.length < PAGE_SIZE) {
+            break;
+        }
+
+        offset += PAGE_SIZE;
+
+    }
+
+    return allData;
+
+}
+
+
+// ==================================
+// CREATE TABLE HEADER
+// ==================================
+
+function createHeader(columns) {
+
+    tableHead.innerHTML = "";
+
+    const tr = document.createElement("tr");
+
+    columns.forEach(column => {
+
+        const th = document.createElement("th");
+
+        th.textContent = column;
+
+        tr.appendChild(th);
+
+    });
+
+    tableHead.appendChild(tr);
+
+}
+
+
+// ==================================
+// CREATE TABLE BODY
+// ==================================
+
+function createRows(data, columns) {
+
+    tableBody.innerHTML = "";
+
+    if (data.length === 0) {
+
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+
+        td.colSpan = Math.max(columns.length, 1);
+        td.className = "empty";
+        td.textContent = "ยังไม่มีข้อมูลในตาราง";
+
+        tr.appendChild(td);
+        tableBody.appendChild(tr);
+
+        return;
+    }
+
+    const fragment = document.createDocumentFragment();
+
+    data.forEach(item => {
+
+        const tr = document.createElement("tr");
+
+        columns.forEach(column => {
+
+            const td = document.createElement("td");
+
+            const value = item[column];
+
+            const formatted = formatValue(
+                value,
+                column.toLowerCase()
+            );
+
+            // แสดงสถานะเป็น Badge
+            if (column.toLowerCase() === "status") {
+
+                const badge = document.createElement("span");
+
+                badge.className = "status";
+                badge.textContent = formatted;
+
+                td.appendChild(badge);
+
+            } else {
+
+                td.textContent = formatted;
+
+            }
+
+            tr.appendChild(td);
+
+        });
+
+        fragment.appendChild(tr);
+
+    });
+
+    tableBody.appendChild(fragment);
+
+}
+
+
+// ==================================
+// MAIN FUNCTION
+// ==================================
+
+async function loadData() {
+
+    hideError();
+
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = "กำลังโหลด...";
+
+    connectionEl.textContent = "กำลังโหลด";
+    connectionEl.className = "loading";
+
+    tableBody.innerHTML = `
+        <tr>
+            <td class="empty">
+                กำลังเชื่อมต่อ Supabase...
+            </td>
+        </tr>
+    `;
+
+    try {
+
+        const data = await fetchAllData();
+
+        totalEl.textContent = data.length;
+
+        if (data.length > 0) {
+
+            // อ่านชื่อคอลัมน์จากข้อมูลจริง
+            const columns = Object.keys(data[0]);
+
+            createHeader(columns);
+
+            createRows(data, columns);
+
+        } else {
+
+            tableHead.innerHTML = "";
+
+            tableBody.innerHTML = `
+                <tr>
+                    <td class="empty">
+                        ยังไม่มีข้อมูลในตาราง
+                    </td>
+                </tr>
+            `;
+
+        }
+
+        connectionEl.textContent = "เชื่อมต่อสำเร็จ";
+        connectionEl.style.color = "#15803d";
+
+        console.log("Supabase Data:", data);
+
+    } catch (error) {
+
+        console.error("Supabase Error:", error);
+
+        totalEl.textContent = "—";
+
+        tableHead.innerHTML = "";
+
+        tableBody.innerHTML = `
+            <tr>
+                <td class="empty">
+                    ไม่สามารถโหลดข้อมูลได้
+                </td>
+            </tr>
+        `;
+
+        showError(
+            "ไม่สามารถดึงข้อมูลจากตาราง " + TABLE,
+            error.message
+        );
+
+    } finally {
+
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "↻ โหลดข้อมูลใหม่";
+
+    }
+
+}
+
+
+// ==================================
+// START
+// ==================================
+
+loadData();
+
+</script>
+
+</body>
+</html>
